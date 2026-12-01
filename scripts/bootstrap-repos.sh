@@ -5,12 +5,12 @@
 # files, so a new repo starts bare. For every repo this makes sure of:
 #
 #   1. A default branch exists (an empty repo gets an initial README commit)
-#   2. A `staging` branch exists (the release flow is staging -> main)
+#   2. (no staging branch: the org is trunk-based, work lands on the default branch)
 #   3. Merge settings match the org standard (same payload as apply-org-settings.sh)
 #   4. Immutable releases are on
 #   5. The standard files exist: AGENTS.md, CONTRIBUTING.md, SECURITY.md,
 #      CODE_OF_CONDUCT.md, PR template, CODEOWNERS, README. Missing ones are
-#      proposed in ONE pull request into `staging` from `bootstrap/org-standards`;
+#      proposed in ONE pull request into the default branch from `bootstrap/org-standards`;
 #      nothing is pushed straight to a protected branch.
 #   6. The CODEOWNERS team can review the repo (warns; --grant-team adds it)
 #   7. The standard PR labels exist; bootstrap PRs are assigned to PR_ASSIGNEE
@@ -62,8 +62,8 @@ command -v gh >/dev/null || { echo "gh is not installed" >&2; exit 1; }
 command -v jq >/dev/null || { echo "jq is not installed" >&2; exit 1; }
 
 # Keep in step with step_repos in apply-org-settings.sh.
-# delete_branch_on_merge is on. The org ruleset's `deletion` rule protects main and
-# staging, so the auto-delete never removes them after a release PR.
+# delete_branch_on_merge is on. The org ruleset's `deletion` rule protects the default
+# branch, so the auto-delete never removes it.
 DESIRED='{"allow_merge_commit":true,"allow_squash_merge":true,"allow_rebase_merge":true,"delete_branch_on_merge":true,"allow_auto_merge":true,"allow_update_branch":true,"squash_merge_commit_title":"PR_TITLE","squash_merge_commit_message":"PR_BODY"}'
 
 # target | source in this repo (or generated:NAME) | paths that also count as present
@@ -125,7 +125,7 @@ type: bug|d73a4a|Something is broken
 type: chore|c5def5|Maintenance, config, tooling
 type: docs|0075ca|Documentation only
 type: security|b60205|Security fix or hardening
-type: release|5319e7|Release PR, staging to main
+type: release|5319e7|Release PR
 standards|fbca04|Org standards adoption'
 
 ensure_labels() {
@@ -158,16 +158,6 @@ bootstrap_repo() {
     fi
   fi
 
-  # 2. staging (not for .github repos: they work directly on the default branch)
-  if [ "$repo" = ".github" ]; then
-    echo "  - .github repo: no staging by design (works on $db)"
-  elif [ "$ready" -eq 1 ] && ! gh api "/repos/$ORG/$repo/branches/staging" --silent 2>/dev/null; then
-    act "create 'staging' from '$db'"
-    sha=$(gh api "/repos/$ORG/$repo/git/ref/heads/$db" --jq .object.sha)
-    api -X POST "/repos/$ORG/$repo/git/refs" -f ref=refs/heads/staging -f sha="$sha" >/dev/null ||
-      fail "$repo: could not create staging"
-  fi
-
   # 3. Merge settings
   changes=$(jq -rn --argjson cur "$info" --argjson want "$DESIRED" \
     '$want | to_entries | map(select($cur[.key] != .value) | "\(.key) \($cur[.key]) -> \(.value)") | join(", ")')
@@ -187,7 +177,7 @@ bootstrap_repo() {
     *) fail "$repo: could not read immutable-releases" ;;
   esac
 
-  # 5. Standard files, proposed in one PR into staging
+  # 5. Standard files, proposed in one PR into the default branch
   if [ "$DO_FILES" -eq 1 ] && [ "$repo" != ".github" ]; then
     adopt_files "$repo" "$db" "$ready"
   fi
@@ -228,11 +218,11 @@ adopt_files() {
     return
   fi
 
-  act "open a PR into staging adding:$missing"
+  act "open a PR into $db adding:$missing"
   [ "$DRY" -eq 1 ] && return
 
   if ! gh api "/repos/$ORG/$repo/branches/$BRANCH" --silent 2>/dev/null; then
-    sha=$(gh api "/repos/$ORG/$repo/git/ref/heads/staging" --jq .object.sha) || { fail "$repo: no staging branch to base the PR on"; return; }
+    sha=$(gh api "/repos/$ORG/$repo/git/ref/heads/$db" --jq .object.sha) || { fail "$repo: no $db branch to base the PR on"; return; }
     gh api -X POST "/repos/$ORG/$repo/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$sha" >/dev/null || { fail "$repo: could not create $BRANCH"; return; }
   fi
   while IFS='|' read -r target source alts; do
@@ -240,7 +230,7 @@ adopt_files() {
     has_file "$repo" "$BRANCH" "$target" && continue
     put_file "$repo" "$BRANCH" "$target" "$source" || fail "$repo: could not add $target"
   done <<<"$FILES"
-  pr=$(gh api -X POST "/repos/$ORG/$repo/pulls" -f title="chore: adopt org standards" -f head="$BRANCH" -f base=staging --jq .number \
+  pr=$(gh api -X POST "/repos/$ORG/$repo/pulls" -f title="chore: adopt org standards" -f head="$BRANCH" -f base="$db" --jq .number \
     -f body="Adds the org-standard files this repo is missing:$(printf '\n- %s' $missing)
 
 Opened by scripts/bootstrap-repos.sh in sas-technology/.github. Edit or delete anything that doesn't fit this repo; the bootstrap only re-proposes files that are absent." \

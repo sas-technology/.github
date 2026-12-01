@@ -1,7 +1,6 @@
 # Release version check. Fails a pull request that writes a version the org
 # versioning policy does not allow next:
 #
-#   PR into `staging`            PATCH  x.y.z -> x.y.(z+1)
 #   PR into the default branch   MINOR  x.y.z -> x.(y+1).0
 #   MAJOR                        only with the `semver:major` label on the PR
 #
@@ -27,7 +26,7 @@
 #   repository  sas-technology/.github (repo id 1211111495)
 #   path        .github/workflows/release-version-check.yml
 #   ref         refs/heads/main
-#   targets     ~DEFAULT_BRANCH and staging
+#   targets     ~DEFAULT_BRANCH
 #
 # GitHub then runs it on every pull request into those branches, in every
 # repo the ruleset covers, from this repo's main branch.
@@ -149,19 +148,6 @@ jobs:
           path: .release-version-check
           sparse-checkout: .github/actions
           persist-credentials: false
-
-      # The default branch takes releases only, and a release may not erase
-      # work that exists only there. The two rules are in main-gate.sh.
-      - name: Main gate
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          BASE_REF: ${{ steps.event.outputs.base-ref }}
-          BASE_SHA: ${{ steps.event.outputs.base-sha }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          PR_NUMBER: ${{ steps.event.outputs.pr-number }}
-        run: bash ./.release-version-check/.github/actions/release-version-check/main-gate.sh
 
       - name: Check the version
         uses: ./.release-version-check/.github/actions/release-version-check

@@ -32,13 +32,10 @@ Every PR an agent opens, in any repo:
 - **Add labels**: one `type:` label (`type: feature`, `type: bug`,
   `type: chore`, `type: docs`, `type: security`, `type: release`) plus any
   repo-specific ones. Org standard labels exist in every repo.
-- **Target `staging`**; only a release PR (`staging` into `main`) targets
-  `main`, titled `Release: ...` and labelled `type: release`. The org's
-  `Auto release` workflow opens and merges these itself — do not open one
-  by hand unless it fails to.
-  **Exception: `sas-technology/.github` itself has no `staging` branch** —
-  it releases straight off `main` (see `main-release.yml`); target `main`
-  directly here.
+- **Target `main`.** The org is trunk-based: there is no `staging` branch.
+  Open a short-lived branch, get the PR reviewed and merged to `main`; a
+  merge to `main` is the release (see `main-release.yml`). Never create a
+  `staging` branch.
 - **Fill in the PR template**: what changed and why, the related issue, the
   checklist, and the AI-assistance note.
 - The org workflow `pr-metadata.yml` fills in a missing assignee and label as

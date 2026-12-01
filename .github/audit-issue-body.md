@@ -30,8 +30,9 @@ configuration must be compared against live settings **once per quarter**.
       provenance attestations via `reusable-sbom.yml`,
       `reusable-slsa-provenance.yml` or `reusable-release.yml`, and that
       Semgrep, CodeQL and Scorecard results have been reviewed.
-- [ ] **Staging** — confirm repos that use `staging` still have it protected
-      and that `staging-version.yml` is tagging merges.
+- [ ] **Trunk** — confirm no repo has a leftover `staging` branch
+      (`scripts/apply-org-settings.sh --verify-only` lists them) and that
+      `main-release.yml` is tagging merges.
 
 ### After the audit
 

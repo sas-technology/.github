@@ -26,10 +26,10 @@ For each JSON file in [`github-rulesets/`](./github-rulesets/):
 Or run `scripts/apply-org-rulesets.sh` (imports both files as
 _disabled_; add `--active` to enforce, `--dry-run` to preview).
 
-| File                            | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `org-wide-main-protection.json` | On every repo's default branch **and `staging`**: no deletion, no force-push, PR required (0 approvals), review threads resolved, merge/squash/rebase allowed, **squash merge queue**, the five `lint / *` checks up to date, and the org-required workflows `org-lint.yml`, `release-version-check.yml` and `repo-standards.yml`. Org admins can bypass only through a pull request, never by pushing straight to the branch. The push that CREATES a covered branch is exempt from the checks and workflow rules (`do_not_enforce_on_create`), so a member-created repo can land its first commit on `main` and the bootstrap app can create `staging`; every push after that is fully enforced. |
-| `release-tag-protection.json`   | Tags matching `vX.Y.Z` can't be deleted, force-pushed, or moved once created — for any repo that does semver releases.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| File                            | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `org-wide-main-protection.json` | On every repo's default branch: no deletion, no force-push, PR required (0 approvals), review threads resolved, merge/squash/rebase allowed, **squash merge queue**, the five `lint / *` checks up to date, and the org-required workflows `org-lint.yml`, `release-version-check.yml` and `repo-standards.yml`. Org admins can bypass only through a pull request, never by pushing straight to the branch. The push that CREATES a covered branch is exempt from the checks and workflow rules (`do_not_enforce_on_create`), so a member-created repo can land its first commit on `main`; every push after that is fully enforced. |
+| `release-tag-protection.json`   | Tags matching `vX.Y.Z` can't be deleted, force-pushed, or moved once created — for any repo that does semver releases.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 **Merge the PR that adds the required workflows first.** The
 `workflows` rule names three files on this repo's `main`
@@ -41,7 +41,7 @@ this repo is deleted and recreated.
 **Merge queue.** Org rulesets cannot hold a `merge_queue` rule, so it
 is a repo-level ruleset (`github-rulesets/repo/merge-queue.json`)
 applied to each repo by `scripts/apply-org-settings.sh`: squash, batch
-size 1, on the default branch and `staging`. GitHub offers merge queue
+size 1, on the default branch. GitHub offers merge queue
 on public repos on any plan but on private repos only with GitHub
 Enterprise Cloud, so on the Team plan it runs on the public repos
 (`.github`, `knowledge`, `sas-default-app`, `sas-knowledge`) and the
@@ -50,12 +50,12 @@ the `merge_group` event; a repo whose own required checks don't
 trigger on `merge_group` will stall until that workflow adds it.
 `repo-standards.yml` warns about exactly this.
 
-**Staging.** Every repo has a `staging` branch, **except `sas-technology/.github`
-itself**, which releases straight off `main` (see `main-release.yml`) —
-mirroring `nyuchi/.github`, the reference template. On every other repo, a
-merge into `staging` is tagged as the next patch (`staging-version.yml`), a
-release from `staging` to `main` as the next minor, and a major only by hand
-(`release-version-check.yml` enforces this on PRs into both branches).
+**Trunk-based.** There is no `staging` branch, in any repo. Work lands
+on the default branch through short-lived branches and reviewed PRs, and
+the bootstrap never creates `staging`. Every merge to `main` is a release,
+tagged as the next minor by `main-release.yml` (or the repo's own
+`reusable-auto-tag.yml` caller); a major is by hand only
+(`release-version-check.yml` enforces this on PRs).
 
 **Adjust before importing, if needed:**
 
@@ -68,14 +68,13 @@ release from `staging` to `main` as the next minor, and a major only by hand
 - `repository_name.exclude` — add any repo name patterns that should
   be exempt (e.g. scratch/sandbox repos).
 
-**Optional: require a human review before a `staging` → `main`
-release.** `github-rulesets/optional/main-release-review.json` is a
+**Optional: require a human review before a merge to the default
+branch.** `github-rulesets/optional/main-release-review.json` is a
 second ruleset, imported **disabled** by default and left out of
 `scripts/apply-org-rulesets.sh`'s glob on purpose (it only picks up
 `github-rulesets/*.json`, not the `optional/` subfolder) — nothing
 enables it without a deliberate choice. It targets only
-`~DEFAULT_BRANCH` (never `staging`), so turning it on doesn't touch the
-0-reviewer policy for ordinary work into `staging`; it stacks with
+`~DEFAULT_BRANCH`; it stacks with
 `org-wide-main-protection.json` and GitHub takes the stricter of the
 two `required_approving_review_count` values for `main`, so this one
 alone is enough to require 1 approval there. To turn it on: import it
@@ -154,13 +153,13 @@ workflow (`bootstrap-repos.yml`, daily at 03:23 Singapore time, or run
 it by hand from the Actions tab) runs `scripts/bootstrap-repos.sh`,
 which makes every repo match the org standard:
 
-| Item               | Standard                                                                                                                                                                             |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Branches           | a default branch and `staging` exist                                                                                                                                                 |
-| Merge settings     | merge/squash/rebase allowed, auto-merge on, update-branch on, **delete head branch on merge on** (`main` and `staging` are protected from deletion by the ruleset's `deletion` rule) |
-| Immutable releases | on                                                                                                                                                                                   |
-| Standard files     | AGENTS.md, CONTRIBUTING.md, SECURITY.md, CODE_OF_CONDUCT.md, PR template, CODEOWNERS, README, proposed in one PR into `staging` from `bootstrap/org-standards`                       |
-| CODEOWNERS team    | `edtech` gets write access to every repo (workflow passes `--grant-team`)                                                                                                            |
+| Item               | Standard                                                                                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Branches           | a default branch exists (no `staging`)                                                                                                                                            |
+| Merge settings     | merge/squash/rebase allowed, auto-merge on, update-branch on, **delete head branch on merge on** (the default branch is protected from deletion by the ruleset's `deletion` rule) |
+| Immutable releases | on                                                                                                                                                                                |
+| Standard files     | AGENTS.md, CONTRIBUTING.md, SECURITY.md, CODE_OF_CONDUCT.md, PR template, CODEOWNERS, README, proposed in one PR into the default branch from `bootstrap/org-standards`           |
+| CODEOWNERS team    | `edtech` gets write access to every repo (workflow passes `--grant-team`)                                                                                                         |
 
 Preview any time with `scripts/bootstrap-repos.sh --dry-run`.
 
@@ -175,37 +174,17 @@ ever exposed, generate a new one in the app's settings and replace the
 environment secret. The job is skipped, not failed, while
 `BOOTSTRAP_APP_CLIENT_ID` is unset.
 
-## 6. Automatic releases
+## 6. Releases
 
-The `Auto release` workflow (`auto-release.yml`, every 15 minutes, or by
-hand from the Actions tab) runs `scripts/auto-release-prs.sh` as the
-bootstrap app and keeps the release flow hands-off:
+The org is trunk-based, so releases need no release PR. A merge to the
+default branch is tagged as the next **MINOR** by the repo's tagging
+workflow (`main-release.yml` here; `reusable-auto-tag.yml` for other
+repos). A MAJOR is by hand: add the `semver:major` label to the PR before
+it merges (`release-version-check.yml` enforces the policy).
 
-- When `staging` is ahead of the default branch, the release PR
-  (`staging` → default, titled `Release: …`) is open with **auto-merge
-  (squash)** on. The app never merges anything — the required checks
-  decide, GitHub does the merge, merge queue included.
-- When the default branch tip is an untagged `Release: …` squash merge,
-  it is tagged with the next **MINOR** and published as the latest
-  GitHub release — as the app, so `on: push: tags` publish workflows
-  fire on production releases.
-- Staging **PATCH** tags stay with each repo's own GITHUB_TOKEN
-  workflow (`reusable-staging-release.yml`): those tags are inert by
-  design, so a beta build never ships from a publish pipeline.
-- A repo opts out with the `AUTO_RELEASE=off` repository variable —
-  for repos that release on their own schedule or tag themselves (this
-  repo, via `main-release.yml`, has it set).
-
-Why the app and not GITHUB_TOKEN: a pull request opened with a repo's
-own GITHUB_TOKEN does not trigger the required workflows (GitHub
-suppresses events caused by that token), so auto-merge would never
-fire. The bootstrap app is installed on every repo, already a bypass
-actor, and its private key never leaves the `org-bootstrap`
-environment.
-
-A MAJOR is still by hand: add the `semver:major` label to the release
-PR before it merges (`release-version-check.yml` enforces the policy,
-and `auto-release-prs.sh` tags whatever the checks allowed through).
+`scripts/apply-org-settings.sh --verify-only` flags any repo that still
+has a leftover `staging` branch; delete it once its work is on the
+default branch.
 
 ## Review cadence
 

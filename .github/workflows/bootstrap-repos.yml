@@ -1,5 +1,5 @@
 # Daily org bootstrap: brings every repo up to the org defaults (merge
-# settings, staging branch, immutable releases, standard files via PR).
+# settings, immutable releases, standard files via PR).
 # GitHub has no org-level default for these, so a new repo is bare until
 # the next run. Trigger it by hand from the Actions tab for an instant fix.
 #
