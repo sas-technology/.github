@@ -9,16 +9,15 @@
 # VERSIONING POLICY. Before tagging, the version is
 # checked against the org policy by the next-version action (pinned below):
 #
-#   staging (a merge into staging)  PATCH  x.y.z -> x.y.(z+1)
-#   main    (a release to main)     MINOR  x.y.z -> x.(y+1).0
+#   main    (a merge to main)       MINOR  x.y.z -> x.(y+1).0
+#   patch   (channel: staging)      PATCH  x.y.z -> x.y.(z+1); legacy, no longer used org-wide
 #   MAJOR                           by hand only: workflow_dispatch, bump: major
 #
 # Each segment holds 0..999: patch 999 rolls into the next minor; minor 999
 # is refused and asks for a manual major. A version that is not the one the
 # policy allows next fails the run with the version it should have been.
 # Released versions are never renumbered; the check compares against the
-# highest existing tag. A repo whose staging merges are tagged by
-# reusable-staging-release.yml releases main at the next minor above them.
+# highest existing tag.
 #
 # Leave `version-command` empty to have the version COMPUTED from the tags
 # instead of read from a file (for repos with no version file).
@@ -63,7 +62,7 @@
 # version-command  Shell command that prints the version, e.g.
 #                  node -p "require('./package.json').version". Empty: the
 #                  version is computed from the tags under the policy.
-# channel          'main' (default; MINOR) or 'staging' (PATCH).
+# channel          'main' (default; MINOR) or the legacy 'staging' (PATCH).
 # bump             Override: patch, minor or major. A major is accepted only
 #                  on a workflow_dispatch run (a person). Default: ''.
 # tag-prefix       Put before the version to make the tag (default: v).
@@ -88,7 +87,7 @@ on:
         type: string
         default: ""
       channel:
-        description: "'main' (minor) or 'staging' (patch)."
+        description: "'main' (minor) or the legacy 'staging' (patch)."
         type: string
         default: main
       bump:

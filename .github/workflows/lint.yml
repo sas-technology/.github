@@ -3,7 +3,7 @@
 #
 # A thin caller of the reusable lint workflow, run on this repo's own
 # changes (by local path, so a PR that edits reusable-lint.yml runs the
-# edited copy) and on pushes to main (this repo has no staging branch;
+# edited copy) and on pushes to main (the org is trunk-based: no staging branch;
 # it releases straight off main, see main-release.yml). The "Main release"
 # workflow waits for this one to pass before it tags a release.
 #

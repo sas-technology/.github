@@ -4,8 +4,8 @@
 #   - No assignee: assigns the PR author (a human), or for a bot PR
 #     (Dependabot, the bootstrap app) the repo's org owner fallback below.
 #   - No `type:` label: adds one from the Conventional Commits prefix of the
-#     title (feat -> type: feature, fix -> type: bug, ...); a staging -> main
-#     PR is `type: release`; Dependabot PRs keep their own labels.
+#     title (feat -> type: feature, fix -> type: bug, ...); a `release/*`
+#     branch PR is `type: release`; Dependabot PRs keep their own labels.
 #   - Description empty or still the bare template: warns in the job summary.
 #
 # This file is meant to be named in the org ruleset's "Require workflows to
@@ -66,7 +66,7 @@ jobs:
               docs*) label="type: docs" ;;
               chore*|ci*|build*|refactor*|test*|style*|perf*) label="type: chore" ;;
             esac
-            if [ "$BASE" = "main" ] && [ "$HEAD" = "staging" ] || case "$HEAD" in release/*) true ;; *) false ;; esac; then
+            if case "$HEAD" in release/*) true ;; *) false ;; esac; then
               label="type: release"
             fi
             # Bot PRs (Dependabot) already carry their own labels.

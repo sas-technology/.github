@@ -1,7 +1,7 @@
 # Composite action: the org's versioning policy.
 #
-#   Merge into `staging`       PATCH  x.y.z -> x.y.(z+1)
-#   Release `staging` -> main  MINOR  x.y.z -> x.(y+1).0
+#   Merge to the default branch  MINOR  x.y.z -> x.(y+1).0
+#   Patch channel (legacy)       PATCH  x.y.z -> x.y.(z+1)
 #   MAJOR                      manual only: workflow_dispatch with bump: major
 #
 # Each segment holds 0..999. Patch 999 rolls into the next minor; minor 999
@@ -54,7 +54,7 @@ description: Compute or check the next version under the org versioning policy.
 
 inputs:
   channel:
-    description: "'staging' (patch) or 'main' (minor)."
+    description: "'main' (minor) or the legacy 'staging' (patch)."
     required: true
   bump:
     description: "Override: patch, minor or major. Empty takes the channel's default."

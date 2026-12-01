@@ -6,15 +6,15 @@
 #                      applied to all repos and set as the default for new repos)
 #   3. Merge queue    (repo-level ruleset on every repo; org rulesets cannot hold merge_queue)
 #      Repo defaults  (merge/squash/rebase, auto-merge, update-branch)
-#   4. Verify         (per repo: staging branch + the rules that apply to main and staging)
+#   4. Verify         (per repo: the rules on the default branch; flags any leftover staging branch)
 #
 # Immutable releases are handled per-repo by scripts/bootstrap-repos.sh, not
 # here (it calls PUT /repos/{owner}/{repo}/immutable-releases directly; there
 # is no single org-wide switch this script could flip instead).
 #
 # Optional, NOT run by this script: github-rulesets/optional/*.json. These are
-# opt-in controls (e.g. requiring a human review before a staging -> main
-# release) left out of the default rollout on purpose; import them by hand
+# opt-in controls (e.g. requiring a human review before a merge to the
+# default branch) left out of the default rollout on purpose; import them by hand
 # when wanted. See ORG_SETTINGS.md.
 #
 # Usage:
@@ -136,8 +136,8 @@ step_queue() {
 
 step_repos() {
   echo "== 3. Repo merge settings"
-  # delete_branch_on_merge is on. The org ruleset's `deletion` rule protects main and
-  # staging, so the auto-delete never removes them after a release PR.
+  # delete_branch_on_merge is on. The org ruleset's `deletion` rule protects the default
+  # branch, so the auto-delete never removes it.
   local payload='{"allow_merge_commit":true,"allow_squash_merge":true,"allow_rebase_merge":true,"delete_branch_on_merge":true,"allow_auto_merge":true,"allow_update_branch":true,"squash_merge_commit_title":"PR_TITLE","squash_merge_commit_message":"PR_BODY"}'
   local repo
   for repo in $(gh api --paginate "/orgs/$ORG/repos" --jq '.[] | select(.archived|not) | .name'); do
@@ -153,11 +153,11 @@ step_repos() {
 
 step_verify() {
   echo "== 4. Verification"
-  printf "%-36s %-8s %-6s %-6s %-6s %-6s %s\n" REPO STAGING LINEAR QUEUE LINT STD VERSION
+  printf "%-36s %-8s %-6s %-6s %-6s %-6s %s\n" REPO STAGING? LINEAR QUEUE LINT STD VERSION
   local repo db stg rules
   for repo in $(gh api --paginate "/orgs/$ORG/repos" --jq '.[] | select(.archived|not) | .name'); do
     db=$(gh api "/repos/$ORG/$repo" --jq .default_branch 2>/dev/null)
-    stg=$(gh api "/repos/$ORG/$repo/branches/staging" >/dev/null 2>&1 && echo yes || echo NO)
+    stg=$(gh api "/repos/$ORG/$repo/branches/staging" >/dev/null 2>&1 && echo LEFTOVER || echo -)
     rules=$(gh api "/repos/$ORG/$repo/rules/branches/${db:-main}" 2>/dev/null || echo '[]')
     has() { jq -r --arg t "$1" 'any(.[]; .type==$t)' <<<"$rules" | sed 's/true/yes/;s/false/NO/'; }
     wf() { jq -r --arg p "$1" 'any(.[]; .type=="workflows" and any(.parameters.workflows[]?; .path|endswith($p)))' <<<"$rules" | sed 's/true/yes/;s/false/NO/'; }
