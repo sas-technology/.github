@@ -13,9 +13,12 @@ its own agent sessions.
 2. **Never commit secrets.** API keys, tokens, passwords, connection
    strings, service-account JSON — all go in environment variables or
    the platform's secret store, never in the repo.
-3. **A human reviews and approves every PR an agent opens or
-   materially authors**, even in a private repo. Agents do not
-   self-merge and do not bypass branch protection.
+3. **Review is optional; green checks are not.** The org ruleset needs
+   no approving review, so an agent may merge a PR it opened, or turn on
+   auto-merge, once every required check is green, for any release below a
+   major version. A major version is only ever released by a person.
+   Agents never bypass branch protection (no `--admin`, no override) and
+   never change rulesets, secrets or settings without being asked.
 4. **Don't weaken security or CI controls to make a task easier** —
    no disabling tests, linters, or required checks to get a change
    through; no `--no-verify`, no silently loosening a GitHub ruleset.
