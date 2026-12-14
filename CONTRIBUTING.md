@@ -34,8 +34,10 @@ own `CONTRIBUTING.md` says otherwise.
 - Fill in the PR template; link the issue it closes, if any.
 - CI must pass (see the org's [reusable lint
   workflow](./.github/workflows/reusable-lint.yml)) before merge.
-- At least one review approval is required (see the org ruleset in
-  [`github-rulesets/org-wide-main-protection.json`](./github-rulesets/org-wide-main-protection.json)).
+- Review approval is optional: the org ruleset (see
+  [`github-rulesets/org-wide-main-protection.json`](./github-rulesets/org-wide-main-protection.json))
+  requires none. Every required check must be green and review threads
+  resolved before merge.
 - Squash, rebase, or merge commits are all accepted; pick whichever keeps
   history readable for the change.
 
