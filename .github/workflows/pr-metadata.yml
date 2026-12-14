@@ -12,10 +12,13 @@
 # pass" rule (like org-lint.yml), so it runs on every PR in every repo from
 # this repo's main branch. A ruleset-run workflow ignores `on:` filters, so
 # the job checks the event itself. It never fails the PR.
+#
+# It uses `pull_request`, not `pull_request_target`: the latter ended in
+# `startup_failure` in public repos, which left the required check unreported.
 name: PR metadata
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, edited, ready_for_review]
   # A required workflow must also report in the merge queue, or a queued PR
   # waits on it until the queue times out. The job skips there (a skipped
