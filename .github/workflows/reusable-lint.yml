@@ -68,7 +68,7 @@ jobs:
           echo "workflows=$files" >> "$GITHUB_OUTPUT"
           [ -n "$files" ] || echo "No workflow files to check."
       - if: steps.changed.outputs.workflows != ''
-        uses: reviewdog/action-actionlint@ae857e78c1b42b3d0a49637181b09d3d56d402b4  # v1
+        uses: reviewdog/action-actionlint@21b0d2b49e827194ccb5d015624c00b5a84c093b  # v1
         with:
           fail_level: error
           actionlint_flags: ${{ steps.changed.outputs.workflows }}
@@ -145,7 +145,7 @@ jobs:
           cp -n .org-defaults/.prettierrc . 2>/dev/null || true
           cp -n .org-defaults/.prettierignore . 2>/dev/null || true
           rm -rf .org-defaults
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
         with:
           node-version: 20
       # A repo's own Prettier config can load plugins (e.g. the Tailwind
