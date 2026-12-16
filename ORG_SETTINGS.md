@@ -53,8 +53,9 @@ trigger on `merge_group` will stall until that workflow adds it.
 **Trunk-based.** There is no `staging` branch, in any repo. Work lands
 on the default branch through short-lived branches and reviewed PRs, and
 the bootstrap never creates `staging`. Every merge to `main` is a release,
-tagged as the next minor by `main-release.yml` (or the repo's own
-`reusable-auto-tag.yml` caller); a major is by hand only
+tagged as the next patch by `main-release.yml` (or the repo's own
+`reusable-auto-tag.yml` caller) — or the next minor when the merged PR
+carried the `semver:minor` label; a major is by hand only
 (`release-version-check.yml` enforces this on PRs).
 
 **Adjust before importing, if needed:**
@@ -177,10 +178,14 @@ environment secret. The job is skipped, not failed, while
 ## 6. Releases
 
 The org is trunk-based, so releases need no release PR. A merge to the
-default branch is tagged as the next **MINOR** by the repo's tagging
+default branch is tagged as the next **PATCH** by the repo's tagging
 workflow (`main-release.yml` here; `reusable-auto-tag.yml` for other
-repos). A MAJOR is by hand: add the `semver:major` label to the PR before
-it merges (`release-version-check.yml` enforces the policy).
+repos). Add the `semver:minor` label to the PR before it merges for a
+**MINOR** instead (`main-release.yml` reads it from the merged PR at tag
+time; other repos' `reusable-auto-tag.yml` callers decide this
+themselves, via the `bump` input). A MAJOR is by hand only: run the
+tagging workflow manually with `bump: major` — a `semver:major` label is
+never auto-tagged, only enforced on PRs by `release-version-check.yml`.
 
 `scripts/apply-org-settings.sh --verify-only` flags any repo that still
 has a leftover `staging` branch; delete it once its work is on the

@@ -1,7 +1,10 @@
 # Composite action: the org's versioning policy.
 #
-#   Merge to the default branch  MINOR  x.y.z -> x.(y+1).0
-#   Patch channel (legacy)       PATCH  x.y.z -> x.y.(z+1)
+#   Merge to the default branch       PATCH  x.y.z -> x.y.(z+1)
+#   ... with the merged PR's `semver:minor` label (read by the caller, not
+#   this action -- see main-release.yml)
+#                                     MINOR  x.y.z -> x.(y+1).0
+#   Patch channel (legacy)            PATCH  x.y.z -> x.y.(z+1)
 #   MAJOR                      manual only: workflow_dispatch with bump: major
 #
 # Each segment holds 0..999. Patch 999 rolls into the next minor; minor 999
@@ -54,7 +57,7 @@ description: Compute or check the next version under the org versioning policy.
 
 inputs:
   channel:
-    description: "'main' (minor) or the legacy 'staging' (patch)."
+    description: "'main' (patch; pass bump: minor for a semver:minor-labelled PR) or the legacy 'staging' (patch)."
     required: true
   bump:
     description: "Override: patch, minor or major. Empty takes the channel's default."

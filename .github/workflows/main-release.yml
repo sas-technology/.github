@@ -1,6 +1,8 @@
-# Tags every release of sas-technology/.github to `main` as the next MINOR
-# (x.y.z -> x.(y+1).0, the org versioning policy; the org is trunk-based, so every
-# merge to `main` is a release); a MAJOR only by hand, with workflow_dispatch.
+# Tags every release of sas-technology/.github to `main` as the next PATCH
+# (x.y.z -> x.y.(z+1), the org versioning policy; the org is trunk-based, so
+# every merge to `main` is a release) -- or the next MINOR when the merged
+# PR carried the `semver:minor` label. A MAJOR is never automatic: only by
+# hand, with workflow_dispatch.
 #
 # Why it matters here: every repo in the org calls this repo's
 # reusable workflows and actions. They pin one commit SHA with the release
@@ -24,7 +26,7 @@ on:
         description: Override the bump (major is only ever manual).
         type: choice
         options: [minor, patch, major]
-        default: minor
+        default: patch
 
 permissions:
   contents: read
@@ -35,7 +37,7 @@ concurrency:
 
 jobs:
   release:
-    name: Tag the next minor
+    name: Tag the release
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
@@ -44,6 +46,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      issues: read # the merged PR's labels, read through the issues API
+      pull-requests: read # finding which PR the triggering commit came from
     steps:
       # Check out the default ref (main's tip), never the workflow_run's
       # head_sha: the next step runs a local action from this tree with
@@ -68,17 +72,58 @@ jobs:
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # Best-effort: finds the PR this push's commit came from and reads its
+      # labels, so an ordinary merge stays PATCH while a `semver:minor`
+      # label bumps MINOR instead. Never blocks the release on a lookup
+      # failure -- it falls back to the PATCH default and says why. A
+      # `semver:major` label is never auto-tagged (major is hand-only): it
+      # skips this run's tagging entirely and asks for a manual release.
+      - name: Read the merged PR's labels
+        id: pr
+        if: steps.gate.outputs.skip != 'true' && github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          json="$(gh api "repos/$REPO/commits/$SHA/pulls" 2>/dev/null)" || json="[]"
+          merged="$(jq '[.[] | select(.merged_at != null)]' <<<"$json" 2>/dev/null || echo '[]')"
+          count="$(jq 'length' <<<"$merged")"
+          if [ "$count" != 1 ]; then
+            echo "$SHA has $count merged PR(s) associated with it (want exactly 1); tagging the PATCH default." \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          pr="$(jq -r '.[0].number' <<<"$merged")"
+          labels="$(gh api "repos/$REPO/issues/$pr/labels" --jq '.[].name' 2>/dev/null)" || {
+            echo "Could not read #$pr's labels; tagging the PATCH default." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          if grep -qxF 'semver:major' <<<"$labels"; then
+            echo "::warning::#$pr carries semver:major, but a major release is never automatic. Run this workflow by hand from the Actions tab with bump: major."
+            echo "#$pr carries \`semver:major\`; this merge is NOT tagged. Run Main release by hand with bump: major." \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif grep -qxF 'semver:minor' <<<"$labels"; then
+            echo "#$pr carries \`semver:minor\`; tagging the next MINOR." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "bump=minor" >> "$GITHUB_OUTPUT"
+          else
+            echo "#$pr carries no semver:minor/semver:major label; tagging the PATCH default." \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Compute the next version
         id: v
-        if: steps.gate.outputs.skip != 'true'
+        if: steps.gate.outputs.skip != 'true' && steps.pr.outputs.skip != 'true'
         uses: ./.github/actions/next-version
         with:
           channel: main
-          bump: ${{ inputs.bump || '' }}
+          bump: ${{ inputs.bump || steps.pr.outputs.bump || '' }}
           manual: ${{ github.event_name == 'workflow_dispatch' }}
 
       - name: Push the tag and release
-        if: steps.gate.outputs.skip != 'true'
+        if: steps.gate.outputs.skip != 'true' && steps.pr.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -87,9 +132,9 @@ jobs:
           set -euo pipefail
           remote="https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git"
           head="$(git rev-parse HEAD)"
-          # A re-run, or a commit that already has a minor release: nothing.
+          # A re-run, or a commit that already has a release: nothing.
           existing="$(git ls-remote --tags "$remote" 'refs/tags/v*' \
-            | awk -v h="$head" '$1 == h && $2 ~ /\.0\^\{\}$/ { print $2; exit }')"
+            | awk -v h="$head" '$1 == h && $2 ~ /refs\/tags\/v[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\^\{\}$/ { print $2; exit }')"
           if [ -n "$existing" ]; then
             echo "$head is already released as $existing."
             exit 0

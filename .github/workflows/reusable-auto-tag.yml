@@ -9,8 +9,10 @@
 # VERSIONING POLICY. Before tagging, the version is
 # checked against the org policy by the next-version action (pinned below):
 #
-#   main    (a merge to main)       MINOR  x.y.z -> x.(y+1).0
-#   patch   (channel: staging)      PATCH  x.y.z -> x.y.(z+1); legacy, no longer used org-wide
+#   main    (a merge to main)       PATCH  x.y.z -> x.y.(z+1)
+#   ... with bump: minor passed in  MINOR  x.y.z -> x.(y+1).0 (the caller's own
+#                                   job; this workflow reads no PR labels itself)
+#   staging (legacy, pre-trunk)     PATCH  x.y.z -> x.y.(z+1)
 #   MAJOR                           by hand only: workflow_dispatch, bump: major
 #
 # Each segment holds 0..999: patch 999 rolls into the next minor; minor 999
@@ -62,7 +64,7 @@
 # version-command  Shell command that prints the version, e.g.
 #                  node -p "require('./package.json').version". Empty: the
 #                  version is computed from the tags under the policy.
-# channel          'main' (default; MINOR) or the legacy 'staging' (PATCH).
+# channel          'main' (default; PATCH) or the legacy 'staging' (PATCH).
 # bump             Override: patch, minor or major. A major is accepted only
 #                  on a workflow_dispatch run (a person). Default: ''.
 # tag-prefix       Put before the version to make the tag (default: v).
@@ -87,7 +89,7 @@ on:
         type: string
         default: ""
       channel:
-        description: "'main' (minor) or the legacy 'staging' (patch)."
+        description: "'main' (default; patch) or the legacy 'staging' (patch)."
         type: string
         default: main
       bump:
