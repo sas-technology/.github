@@ -1,9 +1,16 @@
 #!/usr/bin/env node
 // The org's versioning policy, in one place.
 //
-//   Merge into `staging`      PATCH  x.y.z -> x.y.(z+1)
-//   Release `staging` -> main MINOR  x.y.z -> x.(y+1).0
-//   MAJOR                     manual only (workflow_dispatch, bump: major)
+//   Merge to `main` (trunk-based; every merge is a release)
+//                              PATCH  x.y.z -> x.y.(z+1)
+//   ... with the `semver:minor` label on the merged PR
+//                              MINOR  x.y.z -> x.(y+1).0  (read by
+//                              main-release.yml at tag time, not here --
+//                              this script only accepts bump: minor as an
+//                              explicit override, same as any other bump)
+//   `staging` (legacy, pre-trunk repos only)
+//                              PATCH  x.y.z -> x.y.(z+1)
+//   MAJOR                      manual only (workflow_dispatch, bump: major)
 //
 // Each segment holds 0..999. PATCH 999 rolls into the next MINOR
 // (x.y.999 -> x.(y+1).0). MINOR 999 does NOT roll into a MAJOR: that is
@@ -109,10 +116,15 @@ export function compare(a, b) {
   return x.major - y.major || x.minor - y.minor || x.patch - y.patch;
 }
 
-/** The bump a channel takes when nobody overrides it. */
+/**
+ * The bump a channel takes when nobody overrides it. Both channels default
+ * to patch: an ordinary merge to `main` is a patch release; a merged PR
+ * carrying the `semver:minor` label gets an explicit `bump: "minor"`
+ * override instead (main-release.yml's job, not this function's).
+ */
 export function defaultBump(channel) {
   if (channel === "staging") return "patch";
-  if (channel === "main") return "minor";
+  if (channel === "main") return "patch";
   throw new UsageError(
     `Unknown channel '${channel}'; expected 'staging' or 'main'.`,
   );
@@ -178,8 +190,9 @@ export function check(
   { channel, allowMajor = false, bump = "" },
 ) {
   // Strict, like everything else: a pre-release or build suffix is refused.
-  // From 0.0.0 (a first release) the rule is the same: 0.0.1 on staging,
-  // 0.1.0 on main, or 1.0.0 with allowMajor; anything else is refused.
+  // From 0.0.0 (a first release) the rule is the same: 0.0.1 by default on
+  // either channel, 0.1.0 with bump: minor, or 1.0.0 with allowMajor;
+  // anything else is refused.
   const p = parse(proposed);
   current = current || "0.0.0";
   if (compare(core(p), current) === 0) return "unchanged";

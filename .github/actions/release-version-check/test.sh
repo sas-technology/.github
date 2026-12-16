@@ -272,14 +272,14 @@ event_() {
 # The usual paths.
 case_ "no version change on staging" 0 unchanged "will be tagged v0.27.4" \
   staging "v0.27.3" "" "B:package.json=$(pj 0.27.3)" "H:package.json=$(pj 0.27.3)"
-case_ "no version file, release to main" 0 unchanged "will be tagged v0.28.0" \
+case_ "no version file, release to main" 0 unchanged "will be tagged v0.27.5" \
   main "v0.27.3 v0.27.4" ""
 case_ "next patch on staging" 0 allowed "allowed (next patch" \
   staging "v0.27.3" "" "B:package.json=$(pj 0.27.3)" "H:package.json=$(pj 0.27.4)"
 case_ "minor on staging is refused" 1 - "the policy allows 0.27.4" \
   staging "v0.27.3" "" "B:package.json=$(pj 0.27.3)" "H:package.json=$(pj 0.28.0)"
-case_ "next minor on main, above staging tags" 0 allowed "allowed (next minor" \
-  main "v0.27.3 v0.27.5" "" "B:package.json=$(pj 0.27.3)" "H:package.json=$(pj 0.28.0)"
+case_ "next patch on main, above the highest tag" 0 allowed "allowed (next patch" \
+  main "v0.27.3 v0.27.5" "" "B:package.json=$(pj 0.27.3)" "H:package.json=$(pj 0.27.6)"
 case_ "major without the label is refused" 1 - "the semver:major label allows a major" \
   main "v0.27.3" "" "B:package.json=$(pj 0.27.3)" "H:package.json=$(pj 1.0.0)"
 case_ "major with the label is allowed" 0 allowed "allowed (next major" \
@@ -290,17 +290,17 @@ case_ "pre-release of the released version is refused" 1 - "does not hold a vers
 # A first release (no tags at all) fails closed: 0.0.1 / 0.1.0 / 1.0.0 only.
 case_ "no tags, staging: 0.0.1 is the first release" 0 allowed "first release, next patch" \
   staging "" "" "H:Cargo.toml=$(cargo 0.0.1)"
-case_ "no tags, main: 0.1.0 is the first release" 0 allowed "first release, next minor" \
-  main "" "" "H:package.json=$(pj 0.1.0)"
+case_ "no tags, main: 0.0.1 is the first release" 0 allowed "first release, next patch" \
+  main "" "" "H:package.json=$(pj 0.0.1)"
 case_ "no tags, main, semver:major: 1.0.0 is the first release" 0 allowed "first release, next major" \
   main "" "semver:major" "H:VERSION=1.0.0"
 case_ "no tags: 9.0.0 is refused" 1 - "the policy allows 0.0.1" \
   staging "" "" "H:Cargo.toml=$(cargo 9.0.0)"
 case_ "no tags: 0.1.0 on staging is refused" 1 - "the policy allows 0.0.1" \
   staging "" "" "H:package.json=$(pj 0.1.0)"
-case_ "no tags: 1.0.0 without the label is refused" 1 - "the policy allows 0.1.0" \
+case_ "no tags: 1.0.0 without the label is refused" 1 - "the policy allows 0.0.1" \
   main "" "" "H:package.json=$(pj 1.0.0)"
-case_ "only a v0.0.0 tag: a jump to 5.0.0 is refused" 1 - "the policy allows 0.1.0" \
+case_ "only a v0.0.0 tag: a jump to 5.0.0 is refused" 1 - "the policy allows 0.0.1" \
   main "v0.0.0" "" "H:package.json=$(pj 5.0.0)"
 
 # Fail closed: API failures are hard errors.
@@ -334,8 +334,9 @@ case_ "a decide crash (exit 3) is a hard error" 1 - "decide failed (exit 3" \
   staging "v0.27.3" "" lib=stub env:STUB_DECIDE_FAIL=3 "B:VERSION=0.27.3" "H:VERSION=0.27.4"
 case_ "a decide crash in compute, no version written: still a hard error" 1 - "decide failed (exit 1" \
   staging "v0.27.3" "" lib=stub env:STUB_DECIDE_FAIL=1
-case_ "a policy refusal in compute (minor 999) is only a warning" 0 unchanged \
-  "::warning::No version change in this PR, but: Minor bump" main "v0.999.0" ""
+case_ "a policy refusal in compute (patch and minor both 999) is only a warning" 0 unchanged \
+  "::warning::No version change in this PR, but: Patch 0.999.999 is at 999 and rolls into" \
+  main "v0.999.999" ""
 case_ "a strict that does not echo the version is a hard error" 1 - "bad 'written' version" \
   staging "v0.27.3" "" lib=stub env:STUB_STRICT=9.9.9 "B:VERSION=0.27.3" "H:VERSION=0.27.4"
 case_ "an empty strict answer is a hard error" 1 - "bad 'written' version" \
@@ -432,11 +433,11 @@ case_ "a BOM before Cargo.toml is fine" 0 allowed "allowed (next patch" \
 # Files ahead of the tags; a custom prefix.
 case_ "no change, files ahead of the tags: the merge is tagged the files' version" 0 unchanged \
   "will be tagged v0.29.0" main "v0.28.0" "" "B:VERSION=0.29.0" "H:VERSION=0.29.0"
-case_ "a custom prefix ignores other tags: a component's first release" 0 allowed "first release, next minor" \
-  main "v3.0.0 release-1 web-v1.0.0-rc.1" "" env:PREFIX=web-v "H:VERSION=0.1.0"
-case_ "a prefix with slashes: its own tags only" 0 allowed "next minor" \
+case_ "a custom prefix ignores other tags: a component's first release" 0 allowed "first release, next patch" \
+  main "v3.0.0 release-1 web-v1.0.0-rc.1" "" env:PREFIX=web-v "H:VERSION=0.0.1"
+case_ "a prefix with slashes: its own tags only" 0 allowed "next patch" \
   main "v9.0.0 packages/web/v0.1.0 packages/other/v5.0.0" "" env:PREFIX=packages/web/v \
-  "B:VERSION=0.1.0" "H:VERSION=0.2.0"
+  "B:VERSION=0.1.0" "H:VERSION=0.1.1"
 case_ "a new entry at the written version, which is the tag: already tagged" 0 allowed "already tagged v0.27.3" \
   staging "v0.27.3" "" "B:VERSION=0.27.3" "H:VERSION=0.27.3" "H:package.json=$(pj 0.27.3)"
 case_ "a new entry at the written version, below the tag: refused" 1 - "0.28.5 is not allowed after 0.28.6" \
@@ -445,7 +446,7 @@ case_ "a new entry at the written version, no tags: judged as a first release" 1
   staging "" "" "B:VERSION=0.27.3" "H:VERSION=0.27.3" "H:package.json=$(pj 0.27.3)"
 case_ "a new entry at the written version, untagged repo: refused" 1 - "can't be verified" \
   staging "release-1" "" "B:VERSION=0.27.3" "H:VERSION=0.27.3" "H:package.json=$(pj 0.27.3)"
-case_ "a custom prefix counts its own tags" 1 - "the policy allows 0.3.0" \
+case_ "a custom prefix counts its own tags" 1 - "the policy allows 0.2.1" \
   main "v3.0.0 web-v0.2.0" "" env:PREFIX=web-v "B:VERSION=0.2.0" "H:VERSION=0.4.0"
 
 # Judged against the merge-base; rebase when the base tip is ahead.
@@ -510,7 +511,7 @@ case_ "an escaped header is read (and checked)" 1 - "Cargo.toml#package: Version
   "H:Cargo.toml=$(printf '["pack\\u0061ge"]\nversion = "9.0.0"\n')"
 
 # The next-version composite action.
-next_ "a strict proposed version is checked" 0 0.28.0 ": next minor" main 0.27.3 0.28.0 ""
+next_ "a strict proposed version is checked" 0 0.27.4 ": next patch" main 0.27.3 0.27.4 ""
 next_ "a non-strict proposed version is refused first" 1 - "is not a version" main "" v0.28.0 "v0.28.0"
 next_ "a pre-release proposed version is refused" 1 - "is not a version" main 0.27.3 0.28.0-rc.1 ""
 next_ "the current, tagged version passes as already tagged" 0 0.27.4 "already tagged" staging "" 0.27.4 "v0.27.3 v0.27.4"
@@ -536,20 +537,20 @@ next_ "check: prior files 0.28.5, proposed 1.0.0 without a major: refused" 1 - "
   main "" 1.0.0 "v0.28.5" 0.28.5
 NEXT_BUMP=major NEXT_MANUAL=true next_ "check: prior files 0.28.5, proposed 1.0.0 on a manual major" 0 1.0.0 \
   "next major" main "" 1.0.0 "v0.28.5" 0.28.5
-NEXT_PREFIX=packages/web/v next_ "a prefix with slashes: its own tags only" 0 0.2.0 "next minor" \
+NEXT_PREFIX=packages/web/v next_ "a prefix with slashes: its own tags only" 0 0.1.1 "next patch" \
   main "" "" "v9.0.0 packages/web/v0.1.0 packages/other/v5.0.0"
-NEXT_PREFIX=web-v next_ "a component whose only tag is a pre-release: a normal first release" 0 0.1.0 \
+NEXT_PREFIX=web-v next_ "a component whose only tag is a pre-release: a normal first release" 0 0.0.1 \
   "first release" main "" "" "web-v1.0.0-rc.1 v3.0.0"
 NEXT_BUMP=major NEXT_MANUAL=no next_ "--manual no is never true: a major is refused" 1 - "by hand" \
   main 1.0.0 "" ""
 NEXT_BUMP=major NEXT_MANUAL='' next_ "--manual empty is never true: a major is refused" 1 - "by hand" \
   main 1.0.0 "" ""
 NEXT_BUMP=major NEXT_MANUAL=true next_ "--manual true: a major" 0 2.0.0 "next major" main 1.0.0 "" ""
-NEXT_PREFIX=web-v next_ "a custom prefix ignores other tags" 0 0.1.0 "first release" main "" "" "v3.0.0 release-1"
-NEXT_PREFIX=web-v next_ "a custom prefix counts its own tags" 0 0.3.0 "next minor" main "" "" "v3.0.0 web-v0.2.0"
+NEXT_PREFIX=web-v next_ "a custom prefix ignores other tags" 0 0.0.1 "first release" main "" "" "v3.0.0 release-1"
+NEXT_PREFIX=web-v next_ "a custom prefix counts its own tags" 0 0.2.1 "next patch" main "" "" "v3.0.0 web-v0.2.0"
 next_ "no tags: the first release fails closed" 1 - "the policy allows 0.0.1" staging "" 5.0.0 ""
 next_ "no tags: 0.0.1 is the first release" 0 0.0.1 "first release, next patch" staging "" 0.0.1 ""
-next_ "a v0.0.0 tag: checked against 0.0.0" 0 0.1.0 ": next minor" main "" 0.1.0 "v0.0.0"
+next_ "a v0.0.0 tag: checked against 0.0.0" 0 0.0.1 ": next patch" main "" 0.0.1 "v0.0.0"
 next_ "out-of-range tags are ignored" 0 0.0.1 "Version 0.0.0 -> 0.0.1" staging "" "" "v2024.10.1"
 NEXT_SPEC=fail-tags next_ "a failed tags read is a hard error" 1 - "Could not read the repo's tags" \
   staging "" "" "v0.1.0"
@@ -631,7 +632,7 @@ event_ "workflow_dispatch is an unexpected event" 1 - "unexpected event" workflo
 # A merge queue group, end to end: the PR number's label allows a major.
 case_ "merge queue: a major with the PR's label is allowed" 0 allowed "allowed (next major" \
   main "v0.27.3" "semver:major" "B:VERSION=0.27.3" "H:VERSION=1.0.0"
-case_ "merge queue: no PR number, a major is refused" 1 - "the policy allows 0.28.0" \
+case_ "merge queue: no PR number, a major is refused" 1 - "the policy allows 0.27.4" \
   main "v0.27.3" "semver:major" env:PR_NUMBER= "B:VERSION=0.27.3" "H:VERSION=1.0.0"
 
 if [ "$fails" -ne 0 ]; then

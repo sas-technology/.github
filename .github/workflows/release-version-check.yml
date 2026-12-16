@@ -1,8 +1,11 @@
 # Release version check. Fails a pull request that writes a version the org
 # versioning policy does not allow next:
 #
-#   PR into the default branch   MINOR  x.y.z -> x.(y+1).0
+#   PR into the default branch   PATCH  x.y.z -> x.y.(z+1)
 #   MAJOR                        only with the `semver:major` label on the PR
+#
+# (A merge that should bump MINOR instead -- the semver:minor label -- is
+# read by main-release.yml at tag time, not by this check.)
 #
 # The label is read through the API when the job runs, not from the event,
 # so after adding it, "Re-run" on the failed check is enough.
