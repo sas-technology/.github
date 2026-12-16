@@ -1,7 +1,8 @@
 # Tests for the composite actions in .github/actions/.
 #
-# next-version holds the org's versioning policy (minor on the default
-# branch, major by hand, 999 ceiling), and read-version.mjs beside it reads a
+# next-version holds the org's versioning policy (patch on the default
+# branch, or minor with a semver:minor label; major by hand, 999 ceiling),
+# and read-version.mjs beside it reads a
 # repo's version from package.json, Cargo.toml, pyproject.toml or VERSION;
 # their tests run on Node's built-in runner, with no install step.
 # version-fixtures.test.mjs feeds every entry of version-fixtures.json (the
@@ -66,7 +67,7 @@ jobs:
         with:
           channel: main
           current: 0.27.3
-          proposed: 0.28.0
+          proposed: 0.27.4
       - name: Show
         env:
           CURRENT: ${{ steps.next.outputs.current }}
