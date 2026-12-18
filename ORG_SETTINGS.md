@@ -83,6 +83,26 @@ the same way as §1's files (UI import, or
 `gh api -X POST /orgs/sas-technology/rulesets --input github-rulesets/optional/main-release-review.json`),
 then edit its **Enforcement status** to **Active**.
 
+**Optional: require review only for major-version PRs.**
+`github-rulesets/optional/major-version-review.json` is a third
+ruleset, also disabled by default and also left out of
+`scripts/apply-org-rulesets.sh`'s glob. Unlike `main-release-review.json`
+above, it does not touch `required_approving_review_count` at all — it
+requires the new `major-version-review.yml` workflow (see that file's
+header) to pass, which is a no-op for any PR not labeled `semver:major`
+and fails only a `semver:major` PR that has no current approving review
+(one whose `commit_id` matches the PR's latest commit — a push after
+approval makes the check red again). Turn it on the same way: import,
+then set **Enforcement status** to **Active**.
+
+This depends on the `semver:major` label existing on a repo and being
+applied to the PR; nothing in this org currently creates that label
+automatically (`release-version-check.yml`'s own major-version path has
+the same dependency). Create it by hand on a repo before relying on
+either check there (`gh label create semver:major --repo
+sas-technology/<repo> --color b60205 --description "Breaking change -
+bumps MAJOR"`), or add it to the repo's bootstrap.
+
 ## 2. Turn on org-wide security defaults
 
 **github.com/organizations/sas-technology/settings/security**:
