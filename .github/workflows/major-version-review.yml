@@ -1,0 +1,182 @@
+# Major-version human review. Fails a pull request labeled `semver:major`
+# that has no current approving review; passes immediately (nothing
+# required) for any PR without that label, and for a `semver:major` PR once
+# it has at least one approval at the current head commit.
+#
+# "Current" approval: a reviewer's APPROVED review only counts if its
+# commit_id matches the PR's current head sha. Pushing a new commit after an
+# approval makes that approval stale and the check red again, the same
+# behavior as GitHub's native "dismiss stale reviews on push" - this job
+# reimplements that itself because it is a custom status check, not the
+# native required-review feature.
+#
+# "Approving review" also means an AUTHORIZED one: GitHub lets anyone with
+# mere read access to a private repo submit an approving review, so the job
+# also looks up each approver's actual permission on this repo (the
+# collaborator-permission endpoint) and only counts write/maintain/admin,
+# excluding bot accounts too. author_association (OWNER/MEMBER/COLLABORATOR)
+# is deliberately NOT used for this: it reflects org membership or repo
+# history, not actual access to this specific repo - an org member on a
+# read-only team for this repo would still show as MEMBER.
+#
+# HOW IT IS ENFORCED
+#
+# Like release-version-check.yml, this file is meant to be named in an org
+# ruleset's "Require workflows to pass" rule - see
+# github-rulesets/optional/major-version-review.json, imported disabled by
+# default (see ORG_SETTINGS.md). GitHub then runs it on every pull request,
+# review, and merge-group entry in every repo that ruleset covers, directly
+# from this repo's main branch; the repo being checked never needs its own
+# copy.
+#
+#   - A ruleset-run workflow IGNORES the `on:` filters below. The job decides
+#     for itself: it checks pull_request, pull_request_review and
+#     merge_group runs, and fails closed on anything else.
+#   - It reacts to pull_request_review (submitted/dismissed) so that
+#     submitting the approval itself flips the check green, with no new push
+#     needed.
+#   - In the merge queue, the PR number comes from the queue's head ref
+#     (gh-readonly-queue/<base>/pr-<N>-<sha>), the same way
+#     release-version-check.yml reads it. Every repo's merge queue here runs
+#     batch size 1 (see ORG_SETTINGS.md), so the ref always names the one PR
+#     actually being checked - this job does not handle a larger batch.
+#   - NEVER put it on a ruleset that targets all branches - see
+#     release-version-check.yml's header for why.
+#
+# Depends on the `semver:major` label existing in the repo being checked and
+# being applied to the PR; nothing here creates that label. See the PR that
+# introduced this workflow for a note on where that label is, and is not,
+# currently seeded.
+#
+# This workflow only reads data: a label and reviews, through the API. It
+# never checks out or runs the PR's code, and needs no write permission.
+
+name: Major version review
+
+on:
+  pull_request:
+    types:
+      [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review]
+  pull_request_review:
+    types: [submitted, dismissed]
+  merge_group:
+
+concurrency:
+  group: major-version-review-${{ github.repository }}-${{ github.event.pull_request.number || github.event.merge_group.head_sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Which event, which PR
+        id: event
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          MG_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Major version review::$1"; exit 1; }
+          case "$EVENT" in
+            pull_request | pull_request_review)
+              number="$PR_NUMBER" ;;
+            merge_group)
+              number=""
+              re='^refs/heads/gh-readonly-queue/.+/pr-([1-9][0-9]*)-[0-9a-f]{40}$'
+              if [[ "$MG_HEAD_REF" =~ $re ]]; then number="${BASH_REMATCH[1]}"; fi
+              if [ -z "$number" ]; then
+                fail "No PR number in the merge queue ref ('$MG_HEAD_REF'); cannot check its label or reviews."
+              fi
+              ;;
+            *)
+              fail "unexpected event '$EVENT'; this check runs on pull_request, pull_request_review and merge_group only." ;;
+          esac
+          [[ "$number" =~ ^[1-9][0-9]*$ ]] || fail "Could not determine the PR number."
+          echo "pr-number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Check the label and, if needed, the reviews
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.event.outputs.pr-number }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=Major version review::$1"; exit 1; }
+
+          pr_json="$(gh api "repos/$REPO/pulls/$PR_NUMBER")"
+
+          if ! jq -e '[.labels[].name] | index("semver:major")' <<<"$pr_json" >/dev/null; then
+            echo "Not labeled semver:major; no review required."
+            exit 0
+          fi
+          echo "Labeled semver:major - needs at least one current approving review."
+
+          head_sha="$(jq -r '.head.sha' <<<"$pr_json")"
+
+          # Keep each reviewer's most recent non-comment review only - an
+          # approval a later "request changes" or re-review from the same
+          # person superseded no longer counts, matching the PR page's own
+          # per-reviewer state. A candidate is one whose latest verdict is
+          # APPROVED, at the current head sha (not stale), from a real user
+          # (not a bot). (A PR's own author cannot review their own PR;
+          # GitHub itself blocks that, so self-approval is not a path this
+          # needs to exclude separately.)
+          # --paginate --jq would run the jq filter once PER PAGE, not once
+          # on the full merged history - group_by/max_by would then only
+          # find each user's latest review WITHIN a page, which could let a
+          # stale, superseded approval on an earlier page count as a user's
+          # "latest" even though a later rejection from them exists on a
+          # later page. --slurp collects every page into one outer array
+          # first ("add" flattens it), so the grouping sees the PR's whole
+          # review history in one pass.
+          candidates="$(gh api "repos/$REPO/pulls/$PR_NUMBER/reviews" --paginate --slurp \
+            | jq -r --arg head "$head_sha" '
+              add
+              | [.[] | select(.state != "COMMENTED")]
+              | group_by(.user.login)
+              | map(max_by(.submitted_at))
+              | map(select(.state == "APPROVED" and .commit_id == $head and .user.type != "Bot"))
+              | map(.user.login)
+              | .[]
+            ')"
+
+          if [ -z "$candidates" ]; then
+            fail "semver:major needs a current approving review (at the latest commit) before this can merge."
+          fi
+
+          # A candidate only counts if they actually have write access or
+          # higher on THIS repo. GitHub lets anyone with mere READ access to a
+          # private repo submit an approving review, so checking only that a
+          # review exists is not enough. author_association is not a
+          # substitute here either: it is OWNER/MEMBER for anyone who owns or
+          # belongs to the organization, whether or not they have any access
+          # to this specific repo (e.g. a read-only team membership), so it
+          # does not actually answer "can this person write to this repo."
+          # The collaborator-permission endpoint does.
+          qualified=""
+          while IFS= read -r login; do
+            [ -z "$login" ] && continue
+            perm_json="$(gh api "repos/$REPO/collaborators/$login/permission")" \
+              || fail "Could not look up @$login's permission on this repo; refusing to pass the check rather than guess."
+            perm="$(jq -r '.permission' <<<"$perm_json")"
+            case "$perm" in
+              admin | maintain | write)
+                echo "Approved by @$login (permission: $perm) at the current head commit ($head_sha)."
+                qualified=1
+                break
+                ;;
+              *)
+                echo "@$login approved, but their permission here is '$perm' (needs write, maintain or admin) - not counted." ;;
+            esac
+          done <<<"$candidates"
+
+          [ -n "$qualified" ] && exit 0
+
+          fail "semver:major needs an approval (latest commit) from a write-access-or-higher reviewer; found none."
