@@ -10,6 +10,12 @@
 # reimplements that itself because it is a custom status check, not the
 # native required-review feature.
 #
+# "Approving review" also means an AUTHORIZED one: GitHub lets anyone with
+# mere read access to a private repo submit an approving review, so the job
+# also requires author_association of OWNER, MEMBER or COLLABORATOR and
+# excludes bot accounts - otherwise a read-only org guest's approval would
+# satisfy a gate meant to protect major-version releases.
+#
 # HOW IT IS ENFORCED
 #
 # Like release-version-check.yml, this file is meant to be named in an org
@@ -114,20 +120,35 @@ jobs:
           # Keep each reviewer's most recent non-comment review only - an
           # approval a later "request changes" or re-review from the same
           # person superseded no longer counts, matching the PR page's own
-          # per-reviewer state. Of those, only one whose commit_id is the
-          # current head sha counts as a live approval.
+          # per-reviewer state. Of those, only one counts as a live,
+          # authorized approval if ALL of:
+          #   - commit_id is the current head sha (not stale)
+          #   - user.type is not Bot
+          #   - author_association is OWNER, MEMBER or COLLABORATOR
+          # GitHub lets anyone with mere READ access to a private repo submit
+          # an approving review - it is not restricted to collaborators with
+          # write access - so without the author_association check, approval
+          # from someone with no real authority over this repo would satisfy
+          # a gate meant to protect major-version releases. (A PR's own
+          # author cannot review their own PR; GitHub itself blocks that, so
+          # self-approval is not a path this needs to exclude separately.)
           fresh_approvals="$(gh api "repos/$REPO/pulls/$PR_NUMBER/reviews" --paginate \
             --jq --arg head "$head_sha" '
               [.[] | select(.state != "COMMENTED")]
               | group_by(.user.login)
               | map(max_by(.submitted_at))
-              | map(select(.state == "APPROVED" and .commit_id == $head))
+              | map(select(
+                  .state == "APPROVED"
+                  and .commit_id == $head
+                  and .user.type != "Bot"
+                  and (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
+                ))
               | length
             ')"
 
           if [ "$fresh_approvals" -gt 0 ]; then
-            echo "Approved at the current head commit ($head_sha)."
+            echo "Approved at the current head commit ($head_sha) by a member/collaborator/owner."
             exit 0
           fi
 
-          fail "This PR is labeled semver:major and needs at least one current approving review (at the latest commit) before it can merge."
+          fail "This PR is labeled semver:major and needs at least one current approving review, at the latest commit, from a repo member, collaborator or owner (not a bot, and not merely someone with read access) before it can merge."
