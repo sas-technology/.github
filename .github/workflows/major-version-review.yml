@@ -12,9 +12,12 @@
 #
 # "Approving review" also means an AUTHORIZED one: GitHub lets anyone with
 # mere read access to a private repo submit an approving review, so the job
-# also requires author_association of OWNER, MEMBER or COLLABORATOR and
-# excludes bot accounts - otherwise a read-only org guest's approval would
-# satisfy a gate meant to protect major-version releases.
+# also looks up each approver's actual permission on this repo (the
+# collaborator-permission endpoint) and only counts write/maintain/admin,
+# excluding bot accounts too. author_association (OWNER/MEMBER/COLLABORATOR)
+# is deliberately NOT used for this: it reflects org membership or repo
+# history, not actual access to this specific repo - an org member on a
+# read-only team for this repo would still show as MEMBER.
 #
 # HOW IT IS ENFORCED
 #
@@ -120,35 +123,51 @@ jobs:
           # Keep each reviewer's most recent non-comment review only - an
           # approval a later "request changes" or re-review from the same
           # person superseded no longer counts, matching the PR page's own
-          # per-reviewer state. Of those, only one counts as a live,
-          # authorized approval if ALL of:
-          #   - commit_id is the current head sha (not stale)
-          #   - user.type is not Bot
-          #   - author_association is OWNER, MEMBER or COLLABORATOR
-          # GitHub lets anyone with mere READ access to a private repo submit
-          # an approving review - it is not restricted to collaborators with
-          # write access - so without the author_association check, approval
-          # from someone with no real authority over this repo would satisfy
-          # a gate meant to protect major-version releases. (A PR's own
-          # author cannot review their own PR; GitHub itself blocks that, so
-          # self-approval is not a path this needs to exclude separately.)
-          fresh_approvals="$(gh api "repos/$REPO/pulls/$PR_NUMBER/reviews" --paginate \
+          # per-reviewer state. A candidate is one whose latest verdict is
+          # APPROVED, at the current head sha (not stale), from a real user
+          # (not a bot). (A PR's own author cannot review their own PR;
+          # GitHub itself blocks that, so self-approval is not a path this
+          # needs to exclude separately.)
+          candidates="$(gh api "repos/$REPO/pulls/$PR_NUMBER/reviews" --paginate \
             --jq --arg head "$head_sha" '
               [.[] | select(.state != "COMMENTED")]
               | group_by(.user.login)
               | map(max_by(.submitted_at))
-              | map(select(
-                  .state == "APPROVED"
-                  and .commit_id == $head
-                  and .user.type != "Bot"
-                  and (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
-                ))
-              | length
+              | map(select(.state == "APPROVED" and .commit_id == $head and .user.type != "Bot"))
+              | map(.user.login)
+              | .[]
             ')"
 
-          if [ "$fresh_approvals" -gt 0 ]; then
-            echo "Approved at the current head commit ($head_sha) by a member/collaborator/owner."
-            exit 0
+          if [ -z "$candidates" ]; then
+            fail "This PR is labeled semver:major and needs at least one current approving review (at the latest commit) before it can merge."
           fi
 
-          fail "This PR is labeled semver:major and needs at least one current approving review, at the latest commit, from a repo member, collaborator or owner (not a bot, and not merely someone with read access) before it can merge."
+          # A candidate only counts if they actually have write access or
+          # higher on THIS repo. GitHub lets anyone with mere READ access to a
+          # private repo submit an approving review, so checking only that a
+          # review exists is not enough. author_association is not a
+          # substitute here either: it is OWNER/MEMBER for anyone who owns or
+          # belongs to the organization, whether or not they have any access
+          # to this specific repo (e.g. a read-only team membership), so it
+          # does not actually answer "can this person write to this repo."
+          # The collaborator-permission endpoint does.
+          qualified=""
+          while IFS= read -r login; do
+            [ -z "$login" ] && continue
+            perm_json="$(gh api "repos/$REPO/collaborators/$login/permission")" \
+              || fail "Could not look up @$login's permission on this repo; refusing to pass the check rather than guess."
+            perm="$(jq -r '.permission' <<<"$perm_json")"
+            case "$perm" in
+              admin | maintain | write)
+                echo "Approved by @$login (permission: $perm) at the current head commit ($head_sha)."
+                qualified=1
+                break
+                ;;
+              *)
+                echo "@$login approved, but their permission here is '$perm' (needs write, maintain or admin) - not counted." ;;
+            esac
+          done <<<"$candidates"
+
+          [ -n "$qualified" ] && exit 0
+
+          fail "This PR is labeled semver:major and needs at least one current approving review, at the latest commit, from someone with write access or higher on this repo (found an approval, but not from a qualifying reviewer)."
