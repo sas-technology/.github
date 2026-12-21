@@ -68,7 +68,7 @@ jobs:
           echo "workflows=$files" >> "$GITHUB_OUTPUT"
           [ -n "$files" ] || echo "No workflow files to check."
       - if: steps.changed.outputs.workflows != ''
-        uses: reviewdog/action-actionlint@21b0d2b49e827194ccb5d015624c00b5a84c093b  # v1
+        uses: reviewdog/action-actionlint@63472f129a96809089d4399247e62e489ab2d3ec  # v1
         with:
           fail_level: error
           actionlint_flags: ${{ steps.changed.outputs.workflows }}
