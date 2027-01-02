@@ -32,8 +32,11 @@ own `CONTRIBUTING.md` says otherwise.
 
 - Keep PRs focused — one logical change per PR.
 - Fill in the PR template; link the issue it closes, if any.
-- CI must pass (see the org's [reusable lint
-  workflow](./.github/workflows/reusable-lint.yml)) before merge.
+- Run the repo's tests on your own machine before you push, and say in the
+  PR what you ran. GitHub does not run them for you.
+- The one required check, [`Org check`](./.github/workflows/org-lint.yml),
+  must pass before merge. You can run its lint locally too: see
+  [`lint.sh`](./.github/actions/lint/lint.sh).
 - Review approval is optional: the org ruleset (see
   [`github-rulesets/org-wide-main-protection.json`](./github-rulesets/org-wide-main-protection.json))
   requires none. Every required check must be green and review threads

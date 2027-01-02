@@ -21,7 +21,7 @@
 #
 # HOW IT IS ENFORCED
 #
-# Like release-version-check.yml, this file is meant to be named in an org
+# Like org-lint.yml, this file is meant to be named in an org
 # ruleset's "Require workflows to pass" rule - see
 # github-rulesets/optional/major-version-review.json, imported disabled by
 # default (see ORG_SETTINGS.md). GitHub then runs it on every pull request,
@@ -37,11 +37,11 @@
 #     needed.
 #   - In the merge queue, the PR number comes from the queue's head ref
 #     (gh-readonly-queue/<base>/pr-<N>-<sha>), the same way
-#     release-version-check.yml reads it. Every repo's merge queue here runs
+#     org-lint.yml reads it. Every repo's merge queue here runs
 #     batch size 1 (see ORG_SETTINGS.md), so the ref always names the one PR
 #     actually being checked - this job does not handle a larger batch.
 #   - NEVER put it on a ruleset that targets all branches - see
-#     release-version-check.yml's header for why.
+#     org-lint.yml's header for why.
 #
 # Depends on the `semver:major` label existing in the repo being checked and
 # being applied to the PR; nothing here creates that label. See the PR that

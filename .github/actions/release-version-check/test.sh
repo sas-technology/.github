@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests for the release-version-check composite action,
 # the next-version composite action, and the event step of
-# .github/workflows/release-version-check.yml.
+# .github/workflows/org-lint.yml.
 #
 # Runs each one's own `run:` script, taken from its YAML, against a fake
 # `gh` that serves commits, the base and head version files, the repo's tags
@@ -18,7 +18,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd -P)"
 lib="$(cd "$here/../next-version" && pwd -P)"
-workflow="$(cd "$here/../../workflows" && pwd -P)/release-version-check.yml"
+workflow="$(cd "$here/../../workflows" && pwd -P)/org-lint.yml"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 

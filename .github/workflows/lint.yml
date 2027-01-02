@@ -1,34 +1,36 @@
 ---
-# Lint CI for sas-technology/.github.
+# Lint of `main` in sas-technology/.github, after a merge.
 #
-# A thin caller of the reusable lint workflow, run on this repo's own
-# changes (by local path, so a PR that edits reusable-lint.yml runs the
-# edited copy) and on pushes to main (the org is trunk-based: no staging branch;
-# it releases straight off main, see main-release.yml). The "Main release"
-# workflow waits for this one to pass before it tags a release.
+# It exists for one reason: "Main release" (main-release.yml) waits for this
+# workflow to pass on `main` before it tags a release. Pull requests and the
+# merge queue are checked by org-lint.yml, so this does not run there.
 #
-# All five jobs (actionlint, JSON validity, prettier, markdownlint,
-# yamllint) are blocking. CI never auto-fixes; the developer fixes
-# locally and pushes.
+# CI never auto-fixes; the developer fixes locally and pushes.
 
 name: Lint
 
 on:
-  pull_request:
   push:
     branches: [main]
-  # Required checks must also report on a merge queue's gh-readonly-queue/**
-  # ref, or a queued PR waits until the queue times it out.
-  merge_group:
   workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
   lint:
-    uses: ./.github/workflows/reusable-lint.yml
+    name: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/lint
+        with:
+          base: ${{ github.event_name == 'push' && github.event.before || '' }}

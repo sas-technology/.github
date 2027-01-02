@@ -153,7 +153,7 @@ step_repos() {
 
 step_verify() {
   echo "== 4. Verification"
-  printf "%-36s %-8s %-6s %-6s %-6s %-6s %s\n" REPO STAGING? LINEAR QUEUE LINT STD VERSION
+  printf "%-36s %-8s %-6s %-6s %-9s %s\n" REPO STAGING? LINEAR QUEUE ORG-CHECK METADATA
   local repo db stg rules
   for repo in $(gh api --paginate "/orgs/$ORG/repos" --jq '.[] | select(.archived|not) | .name'); do
     db=$(gh api "/repos/$ORG/$repo" --jq .default_branch 2>/dev/null)
@@ -161,8 +161,8 @@ step_verify() {
     rules=$(gh api "/repos/$ORG/$repo/rules/branches/${db:-main}" 2>/dev/null || echo '[]')
     has() { jq -r --arg t "$1" 'any(.[]; .type==$t)' <<<"$rules" | sed 's/true/yes/;s/false/NO/'; }
     wf() { jq -r --arg p "$1" 'any(.[]; .type=="workflows" and any(.parameters.workflows[]?; .path|endswith($p)))' <<<"$rules" | sed 's/true/yes/;s/false/NO/'; }
-    printf "%-36s %-8s %-6s %-6s %-6s %-6s %s\n" "$repo" "$stg" "$(has required_linear_history)" "$(has merge_queue)" \
-      "$(wf org-lint.yml)" "$(wf repo-standards.yml)" "$(wf release-version-check.yml)"
+    printf "%-36s %-8s %-6s %-6s %-9s %s\n" "$repo" "$stg" "$(has required_linear_history)" "$(has merge_queue)" \
+      "$(wf org-lint.yml)" "$(wf pr-metadata.yml)"
   done
 }
 

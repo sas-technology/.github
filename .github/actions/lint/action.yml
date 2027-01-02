@@ -1,0 +1,53 @@
+# Composite action: the org lint, as steps of ONE job.
+#
+# It used to be five jobs (one per linter). GitHub bills every job as at
+# least one whole minute, and each of these took about ten seconds, so five
+# jobs cost five minutes for what one job does in well under one.
+#
+# Check the repo out first, with fetch-depth: 0 so the base is there to
+# compare with. The linting itself is lint.sh, which people and agents also
+# run on their own machine before they push.
+name: Org lint
+description: actionlint, JSON validity, markdownlint, yamllint and prettier on the files a change touches.
+
+inputs:
+  base:
+    description: Commit to compare with. Empty checks every file.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Did a workflow file change?
+      id: workflows
+      shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+      run: |
+        set -euo pipefail
+        from=""
+        if [[ "$BASE" =~ ^[0-9a-f]{40}$ ]]; then from="$(git merge-base "$BASE" HEAD 2>/dev/null || true)"; fi
+        if [ -n "$from" ]; then
+          git diff --name-only --diff-filter=ACMRT "$from" > "$RUNNER_TEMP/changed.txt"
+        else
+          git ls-files > "$RUNNER_TEMP/changed.txt"
+        fi
+        # Plain names only: they become command-line arguments of actionlint.
+        files="$({ grep -E '^\.github/workflows/[A-Za-z0-9._-]+\.ya?ml$' "$RUNNER_TEMP/changed.txt" || true; } | tr '\n' ' ')"
+        echo "files=${files% }" >> "$GITHUB_OUTPUT"
+
+    - name: actionlint
+      if: steps.workflows.outputs.files != ''
+      uses: reviewdog/action-actionlint@21b0d2b49e827194ccb5d015624c00b5a84c093b # v1
+      with:
+        fail_level: error
+        actionlint_flags: ${{ steps.workflows.outputs.files }}
+
+    - name: JSON validity, markdownlint, yamllint, prettier
+      if: ${{ !cancelled() }}
+      shell: bash
+      env:
+        LINT_BASE: ${{ inputs.base }}
+        LINT: ${{ github.action_path }}/lint.sh
+      run: bash "$LINT"

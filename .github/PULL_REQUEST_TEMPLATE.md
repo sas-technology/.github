@@ -8,7 +8,7 @@
 
 ## Checklist
 
-- [ ] I tested this change (describe how, if not obvious)
+- [ ] The repo's tests pass on my machine (list the commands you ran)
 - [ ] No real student/staff/family data is included anywhere in this diff
 - [ ] No secrets (keys, tokens, passwords) are included anywhere in this diff
 - [ ] CI is green

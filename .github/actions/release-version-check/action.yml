@@ -1,6 +1,6 @@
 # Composite action: does a pull request (or a merge queue group) write a
 # version the org versioning policy allows? The logic behind
-# .github/workflows/release-version-check.yml, kept here
+# .github/workflows/org-lint.yml, kept here
 # so that workflow stays a thin wrapper.
 #
 #   Into any other branch        PATCH  x.y.z -> x.y.(z+1)
