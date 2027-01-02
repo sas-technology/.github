@@ -26,17 +26,38 @@ For each JSON file in [`github-rulesets/`](./github-rulesets/):
 Or run `scripts/apply-org-rulesets.sh` (imports both files as
 _disabled_; add `--active` to enforce, `--dry-run` to preview).
 
-| File                            | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `org-wide-main-protection.json` | On every repo's default branch: no deletion, no force-push, PR required (0 approvals), review threads resolved, merge/squash/rebase allowed, **squash merge queue**, the five `lint / *` checks up to date, and the org-required workflows `org-lint.yml`, `release-version-check.yml` and `repo-standards.yml`. Org admins can bypass only through a pull request, never by pushing straight to the branch. The push that CREATES a covered branch is exempt from the checks and workflow rules (`do_not_enforce_on_create`), so a member-created repo can land its first commit on `main`; every push after that is fully enforced. |
-| `release-tag-protection.json`   | Tags matching `vX.Y.Z` can't be deleted, force-pushed, or moved once created — for any repo that does semver releases.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| File                            | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `org-wide-main-protection.json` | On every repo's default branch: no deletion, no force-push, PR required (0 approvals), review threads resolved, merge/squash/rebase allowed, **squash merge queue**, the `Org check` status up to date, and the org-required workflows `org-lint.yml` and `pr-metadata.yml`. Org admins can bypass only through a pull request, never by pushing straight to the branch. The push that CREATES a covered branch is exempt from the checks and workflow rules (`do_not_enforce_on_create`), so a member-created repo can land its first commit on `main`; every push after that is fully enforced. |
+| `release-tag-protection.json`   | Tags matching `vX.Y.Z` can't be deleted, force-pushed, or moved once created — for any repo that does semver releases.                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 **Merge the PR that adds the required workflows first.** The
-`workflows` rule names three files on this repo's `main`
-(`org-lint.yml`, `release-version-check.yml`, `repo-standards.yml`);
+`workflows` rule names two files on this repo's `main`
+(`org-lint.yml`, `pr-metadata.yml`);
 importing the ruleset before they exist fails. It hardcodes this
 repo's numeric ID (`1211111495`) for that rule, which only changes if
 this repo is deleted and recreated.
+
+**One check, one job.** GitHub bills every job in a private repo as at
+least one whole minute, so ten jobs of a few seconds cost ten minutes a
+push. `org-lint.yml` therefore does all the required work in one job,
+`Org check`. Add a new org rule as a step there, not as a workflow. A repo's
+own tests run locally before the push (`AGENTS.md`, rule 6).
+
+**Tidy-up after the move to one check (January 2027).** The live ruleset
+may still name the earlier checks. That blocks nothing and costs nothing:
+their files are still here, with jobs that skip, and a skipped job passes.
+To finish, an org owner opens **Org settings → Rules → Rulesets →
+org-wide-main-protection** and:
+
+1. under **Require status checks to pass**, adds `Org check` and removes
+   the five `lint / ...` names;
+2. under **Require workflows to pass before merging**, keeps `org-lint.yml`
+   and `pr-metadata.yml` and removes `release-version-check.yml`,
+   `repo-standards.yml` and `all-checks-green.yml`.
+
+(`scripts/apply-org-rulesets.sh --active` does both from the JSON.) Only
+then delete those three files and the `old-*` jobs in `org-lint.yml`.
 
 **Merge queue.** Org rulesets cannot hold a `merge_queue` rule, so it
 is a repo-level ruleset (`github-rulesets/repo/merge-queue.json`)
@@ -48,7 +69,7 @@ Enterprise Cloud, so on the Team plan it runs on the public repos
 script skips the private ones. A queued PR runs its required checks on
 the `merge_group` event; a repo whose own required checks don't
 trigger on `merge_group` will stall until that workflow adds it.
-`repo-standards.yml` warns about exactly this.
+`org-lint.yml` warns about exactly this.
 
 **Trunk-based.** There is no `staging` branch, in any repo. Work lands
 on the default branch through short-lived branches and reviewed PRs, and
@@ -56,7 +77,7 @@ the bootstrap never creates `staging`. Every merge to `main` is a release,
 tagged as the next patch by `main-release.yml` (or the repo's own
 `reusable-auto-tag.yml` caller) — or the next minor when the merged PR
 carried the `semver:minor` label; a major is by hand only
-(`release-version-check.yml` enforces this on PRs).
+(`org-lint.yml` enforces this on PRs).
 
 **Adjust before importing, if needed:**
 
@@ -97,7 +118,7 @@ then set **Enforcement status** to **Active**.
 
 This depends on the `semver:major` label existing on a repo and being
 applied to the PR; nothing in this org currently creates that label
-automatically (`release-version-check.yml`'s own major-version path has
+automatically (the version step of `org-lint.yml` has
 the same dependency). Create it by hand on a repo before relying on
 either check there (`gh label create semver:major --repo
 sas-technology/<repo> --color b60205 --description "Breaking change -
@@ -136,7 +157,7 @@ the repo. `scripts/bootstrap-repos.sh` warns about repos where
 These are opt-in per repo (that's intentional — see "Per-repo
 configuration" in `README.md`):
 
-- Lint (`org-lint.yml`) already runs on every repo automatically once
+- `Org check` (`org-lint.yml`) already runs on every repo automatically once
   §1's ruleset is active — no action needed, and it's a required,
   merge-blocking check on every repo (public and private) under Team.
 - For CodeQL / dependency review / PR-title lint / stale-bot / PII scan /
@@ -205,7 +226,7 @@ repos). Add the `semver:minor` label to the PR before it merges for a
 time; other repos' `reusable-auto-tag.yml` callers decide this
 themselves, via the `bump` input). A MAJOR is by hand only: run the
 tagging workflow manually with `bump: major` — a `semver:major` label is
-never auto-tagged, only enforced on PRs by `release-version-check.yml`.
+never auto-tagged, only enforced on PRs by `org-lint.yml`.
 
 `scripts/apply-org-settings.sh --verify-only` flags any repo that still
 has a leftover `staging` branch; delete it once its work is on the

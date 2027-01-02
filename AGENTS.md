@@ -15,9 +15,9 @@ its own agent sessions.
    the platform's secret store, never in the repo.
 3. **Review is optional; green checks are not.** The org ruleset needs
    no approving review, so an agent may merge a PR it opened, or turn on
-   auto-merge, once every required check is green, for any release below a
-   major version. A major version is only ever released by a person.
-   Agents never bypass branch protection (no `--admin`, no override) and
+   auto-merge, once every required check is green and the tests have passed
+   locally (rule 6), for any release below a major version. A major version
+   is only ever released by a person. Agents never bypass branch protection (no `--admin`, no override) and
    never change rulesets, secrets or settings without being asked.
 4. **Don't weaken security or CI controls to make a task easier** —
    no disabling tests, linters, or required checks to get a change
@@ -25,6 +25,22 @@ its own agent sessions.
 5. **Flag anything uncertain** rather than guessing on: data retention
    rules, FERPA/COPPA-adjacent handling, third-party integrations that
    touch student data, or infra/production changes. Ask a human.
+6. **Run the tests on your own machine before every push.** GitHub runs
+   one small required check, `Org check`: lint on the files you changed and
+   the version rule. It does not run the repo's tests for you, and it
+   cannot tell whether you ran them, so this rule is what protects `main`.
+   - Run everything the repo has: tests, type check, lint, build. The
+     commands are in its `README.md`, `CLAUDE.md`, `package.json` scripts or
+     `Makefile`.
+   - Push only when they pass, and list the commands and their results in
+     the PR description.
+   - Can't run one (a missing tool or account)? Say which in the PR, and
+     leave it as a draft.
+   - Push a finished change once, not commit by commit. Every push to a
+     private repo uses paid minutes.
+   - Don't add a workflow that repeats the org check or the local tests.
+   - This changes where the tests run, not whether they have to pass.
+     Rule 4 still stands.
 
 ## Pull request hygiene
 

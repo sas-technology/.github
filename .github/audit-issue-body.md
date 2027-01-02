@@ -7,12 +7,12 @@ configuration must be compared against live settings **once per quarter**.
 
 - [ ] **Rulesets** — compare the JSON in `github-rulesets/` against live
       **Org settings → Rules → Rulesets**. Confirm the org ruleset still requires
-      `org-lint.yml` and `release-version-check.yml` from this repo. Check no
+      `org-lint.yml` and `pr-metadata.yml` from this repo. Check no
       repo has classic branch protection on its default branch, and that repo
       rulesets do not override the org ruleset. Note any approved drift.
 - [ ] **Merge queue** — confirm the squash merge queue is active on every
       repo and that no required check is missing the `merge_group` trigger
-      (see the `repo-standards` warnings).
+      (see the warnings on `Org check`).
 - [ ] **Org security features** — compare `ORG_SETTINGS.md` against
       **Settings → Code security**: Dependabot alerts and security updates,
       secret scanning, and push protection enabled org-wide.

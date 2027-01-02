@@ -9,31 +9,30 @@ doesn't define its own equivalent file.
 
 ## What's in this repo
 
-| Path                                                                                                                                 | Purpose                                                                                                           |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `CODE_OF_CONDUCT.md`                                                                                                                 | Expected conduct across every repo.                                                                               |
-| `SECURITY.md`                                                                                                                        | How to privately report a vulnerability or data-handling concern.                                                 |
-| `SUPPORT.md`                                                                                                                         | Where to go for help.                                                                                             |
-| `CONTRIBUTING.md`                                                                                                                    | Branching, commits, PR, and review conventions.                                                                   |
-| `AGENTS.md`                                                                                                                          | Rules for AI coding agents (Claude, Copilot, etc.) working in a repo.                                             |
-| `.github/copilot-instructions.md`                                                                                                    | Copilot-specific pointer to `AGENTS.md`.                                                                          |
-| `CODEOWNERS.example`                                                                                                                 | Starter template to copy to `.github/CODEOWNERS` in your repo.                                                    |
-| `.github/CODEOWNERS`                                                                                                                 | Code-review ownership for _this_ repo.                                                                            |
-| `.github/PULL_REQUEST_TEMPLATE.md`                                                                                                   | Default PR template.                                                                                              |
-| `.github/ISSUE_TEMPLATE/*`                                                                                                           | Default bug report / feature request forms.                                                                       |
-| `.github/dependabot.yml`                                                                                                             | Dependabot config for _this_ repo.                                                                                |
-| `.github/dependabot.example.yml`                                                                                                     | Starter template other repos copy.                                                                                |
-| `.editorconfig`, `.gitignore`, `.prettierrc`, `.prettierignore`, `.markdownlint.jsonc`, `.markdownlint-cli2.jsonc`, `.yamllint.yaml` | Shared lint/format baseline; also the fallback config used by `reusable-lint.yml` for repos without their own.    |
-| `.github/workflows/reusable-lint.yml`                                                                                                | The org lint gate: actionlint, JSON validity, prettier, markdownlint, yamllint.                                   |
-| `.github/workflows/org-lint.yml`                                                                                                     | Thin caller of the above — this is the workflow GitHub is told to require on every repo (see `github-rulesets/`). |
-| `.github/workflows/reusable-pr-title-lint.yml`                                                                                       | Opt-in Conventional Commits PR title check.                                                                       |
-| `.github/workflows/reusable-dependency-review.yml`                                                                                   | Opt-in dependency vulnerability check on PRs.                                                                     |
-| `.github/workflows/reusable-codeql.yml`                                                                                              | Opt-in CodeQL static analysis (JS/TS, Python, Swift, etc.).                                                       |
-| `.github/workflows/reusable-stale.yml`                                                                                               | Opt-in stale issue/PR bot.                                                                                        |
-| `workflow-templates/lint.yml` + `.properties.json`                                                                                   | The same lint check, offered in every repo's "New workflow" picker.                                               |
-| `github-rulesets/*.json`                                                                                                             | Branch/tag protection rules, importable via GitHub's ruleset UI.                                                  |
-| `ORG_SETTINGS.md`                                                                                                                    | Step-by-step guide for an org owner to apply the rulesets and related settings.                                   |
-| `profile/README.md`                                                                                                                  | The landing page shown at <https://github.com/sas-technology>.                                                    |
+| Path                                                                                                                                 | Purpose                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `CODE_OF_CONDUCT.md`                                                                                                                 | Expected conduct across every repo.                                                                                         |
+| `SECURITY.md`                                                                                                                        | How to privately report a vulnerability or data-handling concern.                                                           |
+| `SUPPORT.md`                                                                                                                         | Where to go for help.                                                                                                       |
+| `CONTRIBUTING.md`                                                                                                                    | Branching, commits, PR, and review conventions.                                                                             |
+| `AGENTS.md`                                                                                                                          | Rules for AI coding agents (Claude, Copilot, etc.) working in a repo.                                                       |
+| `.github/copilot-instructions.md`                                                                                                    | Copilot-specific pointer to `AGENTS.md`.                                                                                    |
+| `CODEOWNERS.example`                                                                                                                 | Starter template to copy to `.github/CODEOWNERS` in your repo.                                                              |
+| `.github/CODEOWNERS`                                                                                                                 | Code-review ownership for _this_ repo.                                                                                      |
+| `.github/PULL_REQUEST_TEMPLATE.md`                                                                                                   | Default PR template.                                                                                                        |
+| `.github/ISSUE_TEMPLATE/*`                                                                                                           | Default bug report / feature request forms.                                                                                 |
+| `.github/dependabot.yml`                                                                                                             | Dependabot config for _this_ repo.                                                                                          |
+| `.github/dependabot.example.yml`                                                                                                     | Starter template other repos copy.                                                                                          |
+| `.editorconfig`, `.gitignore`, `.prettierrc`, `.prettierignore`, `.markdownlint.jsonc`, `.markdownlint-cli2.jsonc`, `.yamllint.yaml` | Shared lint/format baseline; also the fallback config the org lint uses for repos without their own.                        |
+| `.github/actions/lint/`                                                                                                              | The org lint: actionlint, JSON validity, prettier, markdownlint, yamllint. `lint.sh` also runs on your own machine.         |
+| `.github/workflows/org-lint.yml`                                                                                                     | `Org check`, the one required check on every PR in every repo: version rule, repo standards and the lint above, in one job. |
+| `.github/workflows/reusable-pr-title-lint.yml`                                                                                       | Opt-in Conventional Commits PR title check.                                                                                 |
+| `.github/workflows/reusable-dependency-review.yml`                                                                                   | Opt-in dependency vulnerability check on PRs.                                                                               |
+| `.github/workflows/reusable-codeql.yml`                                                                                              | Opt-in CodeQL static analysis (JS/TS, Python, Swift, etc.).                                                                 |
+| `.github/workflows/reusable-stale.yml`                                                                                               | Opt-in stale issue/PR bot.                                                                                                  |
+| `github-rulesets/*.json`                                                                                                             | Branch/tag protection rules, importable via GitHub's ruleset UI.                                                            |
+| `ORG_SETTINGS.md`                                                                                                                    | Step-by-step guide for an org owner to apply the rulesets and related settings.                                             |
+| `profile/README.md`                                                                                                                  | The landing page shown at <https://github.com/sas-technology>.                                                              |
 
 ## How GitHub uses this repo
 
@@ -52,9 +51,9 @@ doesn't define its own equivalent file.
   called by other repos via
   `uses: sas-technology/.github/.github/workflows/<name>.yml@main`.
   Fixes here propagate to every caller on its next CI run.
-- **Lint is the exception** — it's already required org-wide once the
-  ruleset in `github-rulesets/` is imported (see `ORG_SETTINGS.md`),
-  so a repo does not need to add its own `lint.yml` caller.
+- **Lint is the exception** — it already runs in every repo, as part of
+  `Org check` (see `ORG_SETTINGS.md`). Don't add a `lint.yml` to a repo: it
+  would run the same work twice, and private repos pay for both.
 
 ### Read by AI agents in this repo only
 
@@ -93,8 +92,8 @@ rather than copied in. See the PR that introduced this repo's content
 for the full list of what was dropped and why — the short version is:
 no CLA/legal-contribution paperwork, no corporate-governance
 documents, no release/supply-chain automation, and only one
-language-agnostic CI check (lint) instead of a reusable workflow per
-language. Per-stack CI (Node/TS, Python, Swift) can be added the same
-way once specific repos want it.
+language-agnostic required check (`Org check`) instead of a workflow per
+language. A repo's own tests run locally before the push (`AGENTS.md`,
+rule 6).
 
 [chf]: https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/creating-a-default-community-health-file

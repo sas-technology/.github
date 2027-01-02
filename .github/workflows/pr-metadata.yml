@@ -13,6 +13,11 @@
 # this repo's main branch. A ruleset-run workflow ignores `on:` filters, so
 # the job checks the event itself. It never fails the PR.
 #
+# It runs when a PR is opened or reopened, not on every push to it: a push
+# changes no assignee or label. A ruleset run ignores the `types` below, so
+# the job's `if` leaves pushes out. It stays a job of its own, apart from
+# org-lint.yml, because it is the only one whose token can write.
+#
 # It uses `pull_request`, not `pull_request_target`: the latter ended in
 # `startup_failure` in public repos, which left the required check unreported.
 name: PR metadata
@@ -35,7 +40,7 @@ env:
 jobs:
   metadata:
     name: assignee and labels
-    if: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.action != 'synchronize' }}
     runs-on: ubuntu-latest
     steps:
       - name: Assign and label
