@@ -12,7 +12,7 @@
 #
 # Patterns live in pii-patterns.json, read from the CALLING repo's own
 # root if it has one, otherwise from this repo's default copy (same
-# fallback shape reusable-lint.yml uses for .prettierrc etc.). Add a
+# fallback shape the org lint uses for .prettierrc etc.). Add a
 # school-specific pattern (e.g. a student/staff ID format) by copying
 # this repo's pii-patterns.json into the calling repo and editing it.
 #
